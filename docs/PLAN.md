@@ -167,7 +167,10 @@ isn't found.
 | 6 | Wi-Fi TX power, quarter-dBm | 32, 44, 52, 64, 80 (+8 to +20 dBm) | no |
 | 7 | Auto-pair | 0, 1 | no |
 
-Values are the ones the web panel offers. Not settable over USB: dongle Wi-Fi
+Values are the ones the web panel offers. Mic mute is kept in memory only
+(`usb_audio.c`): it is unmuted after every reboot, and the mic-mute hotkey on a
+controller also toggles it, so the plugin sees it change by itself. Every other
+setting is saved to flash. Not settable over USB: dongle Wi-Fi
 name, password and channel, home Wi-Fi, update URL, status LED.
 
 ### Actions (ACTION)
@@ -277,10 +280,12 @@ finding Steam's components after Steam updates. 5.0.0 drops support for
 today's stable Steam ("does not support webpack-based steam anymore") and is
 only used by the Decky Loader 4.0 pre-releases for the Steam beta; Decky
 Loader 3.3.1, the stable release, uses `@decky/ui` ^4.16.4. `@decky/api`
-1.2.0 only adds tab patching, which this plugin doesn't need. Target: stable
+1.2.0 adds tab patching, which this plugin doesn't need, and raises the plugin
+API version from 2 to 3; Decky Loader 3.3.1 handles up to 2. Target: stable
 Steam with stable Decky Loader. Move to `@decky/ui` 5.x when stable Steam and a
 stable Decky Loader 4.0 switch to the new interface. The template's VS Code
-task `updatefrontendlib` runs `pnpm update @decky/ui --latest`, which would
+task `updatefrontendlib` runs `pnpm update @decky/ui --latest`, and the
+template's README recommends the same command for build errors; it would
 install 5.x: don't use it until then.
 
 ```
@@ -393,7 +398,8 @@ UI rules:
 
 **Plugin rules:** send a SET only when the value actually changes (mode and
 players reboot even when unchanged); sliders and steppers send on release, not
-while moving (each SET is a flash write); one request at a time per dongle.
+while moving (each SET except mic mute is a flash write); one request at a time
+per dongle.
 
 **Plugin repo:**
 1. Repo from the template, `backend/` removed, plugin name set, GitHub Actions
