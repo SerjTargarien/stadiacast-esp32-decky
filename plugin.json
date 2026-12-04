@@ -1,0 +1,10 @@
+{
+  "name": "Stadiacast Adapter",
+  "author": "Serj Targarien",
+  "flags": ["debug", "root"],
+  "api_version": 1,
+  "publish": {
+    "tags": ["controller", "root"],
+    "description": "Controller battery, charging and signal for Stadiacast-ESP32 Wi-Fi dongles, and dongle settings."
+  }
+}
