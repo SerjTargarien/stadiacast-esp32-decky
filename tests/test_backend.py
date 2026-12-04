@@ -17,7 +17,7 @@ mock.REBOOT_S = 0.3
 mock.UPDATE_S = 0.4
 mock.PAIR_S = 0.1
 dongles.SCAN_S = dongles.SCAN_WAITING_S = 0.05
-dongles.POLL_S = dongles.POLL_PAGE_S = 0.05
+dongles.POLL_S = dongles.POLL_PANEL_S = 0.05
 
 A, B = "3030f9a1b2c3", "3030f9d4e5f6"
 

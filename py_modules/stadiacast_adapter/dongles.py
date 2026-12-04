@@ -13,7 +13,7 @@ from .transport import Gone, Refused
 SCAN_S = 3.0           # look for new or removed devices
 SCAN_WAITING_S = 1.0   # ... while a dongle is restarting or updating
 POLL_S = 3.0           # STATUS per dongle
-POLL_PAGE_S = 1.0      # ... while its page is open
+POLL_PANEL_S = 1.0     # ... while the Quick Access panel is open
 RESTART_TIMEOUT_S = 90
 UPDATE_TIMEOUT_S = 300
 STALE_S = 15           # how long a dongle's old device is ignored after a reboot request
@@ -35,7 +35,6 @@ class Dongle:
         self.since = 0.0         # when restarting/updating started
         self.version_before = None
         self.last_update = None  # {"result", "from", "to"} after an update
-        self.page_open = False
         self.next_poll = 0.0
 
     def name(self):
@@ -76,6 +75,7 @@ class DongleRegistry:
         self.ignored = set()        # keys of devices that aren't dongles with the protocol
         self.stale = {}             # key -> until: a rebooting dongle's old device
         self.low = set()            # (dongle id, player index) below the threshold
+        self.panel_open = False
         self.next_scan = 0.0
         self.last_snapshot = []     # nothing to announce before the first dongle
         self.pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="dongle-io")
@@ -195,7 +195,7 @@ class DongleRegistry:
         await self.poll(d)
 
     async def poll(self, d):
-        d.next_poll = time.monotonic() + (POLL_PAGE_S if d.page_open else POLL_S)
+        d.next_poll = time.monotonic() + (POLL_PANEL_S if self.panel_open else POLL_S)
         try:
             d.status = p.parse_status(await self.io(d.device.get_status))
         except (Gone, OSError) as e:
@@ -322,15 +322,13 @@ class DongleRegistry:
         await self.publish()
         return {"ok": True}
 
-    async def set_page_open(self, dongle_id, is_open):
-        d = self.dongles.get(dongle_id)
-        if d is None:
-            return
-        d.page_open = bool(is_open)
-        if d.page_open:
-            d.next_poll = 0.0  # poll at the next tick
-        if not d.page_open and d.state == OK:
-            d.last_update = None  # shown once on the page
+    def set_panel_open(self, is_open):
+        self.panel_open = bool(is_open)
+        for d in self.dongles.values():
+            if self.panel_open:
+                d.next_poll = 0.0  # poll at the next tick
+            elif d.state == OK:
+                d.last_update = None  # shown until the panel closes
 
 
 def current_value(st, setting_id):

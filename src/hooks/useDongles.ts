@@ -32,9 +32,3 @@ export function useDongles(): Dongle[] | null {
   }, []);
   return dongles;
 }
-
-export function useDongle(id: string): Dongle | null | undefined {
-  const dongles = useDongles();
-  if (dongles === null) return undefined; // still loading
-  return dongles.find((d) => d.id === id) ?? null;
-}

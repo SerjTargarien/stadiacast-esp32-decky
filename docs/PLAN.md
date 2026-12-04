@@ -209,7 +209,7 @@ the plugin can't see that URL.
   need Wi-Fi or flash (signal strength, home Wi-Fi saved). No plugin, no task:
   zero cost. The first STATUS after a pause shows signal as unknown.
 - Host: one control transfer per dongle every few seconds while Decky runs,
-  faster only while a dongle's page is open. Polling more often than every
+  faster only while the Quick Access panel is open. Polling more often than every
   15 s keeps the worker (4 KB of internal RAM) alive while Decky runs.
 
 ## 5. Firmware status (firmware repo)
@@ -328,7 +328,7 @@ install 5.x: don't use it until then.
   firmware ("needs firmware update"); anything else is ignored from then on (a
   real controller, or an older dongle in DS4/Switch/PS3 mode, which can't be
   told apart).
-- Every ~3 s per dongle: GET_STATUS (every 1 s while its page is open). Emit an
+- Every ~3 s per dongle: GET_STATUS (every 1 s while the Quick Access panel is open). Emit an
   event only when something changed.
 - After a SET that reboots, or ACTION 3/4: mark the dongle "restarting" (or
   "updating" after ACTION 3) until a device with the same dongle ID answers
@@ -342,7 +342,7 @@ install 5.x: don't use it until then.
 | `list_dongles()` | Dongles: ID, firmware version, state (`ok` / `restarting` / `updating` / `needs_firmware`), status fields, players, latest version, result of the last update |
 | `set_setting(dongle_id, setting_id, value)` | `{ok, reboots}` |
 | `action(dongle_id, action_id, arg)` | `{ok}` |
-| `set_page_open(dongle_id, open)` | nothing: switches that dongle to fast polling |
+| `set_panel_open(open)` | nothing: switches every dongle to fast polling while the panel is on screen |
 | `get_plugin_settings()` / `set_plugin_settings(patch)` | Low-battery threshold, notifications on/off, release repository, mock mode |
 
 | Event | When |
@@ -355,42 +355,43 @@ install 5.x: don't use it until then.
 ```
 src/
 ├── index.tsx                 definePlugin: name, titleView, icon, <QuickAccessPanel/>,
-│                             registers the routes and listeners; removes them in onDismount
+│                             registers the event listeners; removes them in onDismount
 ├── api/
 │   ├── backend.ts            typed callable() wrappers for the contract above
 │   └── types.ts              Dongle, Player, DongleState, SettingId, ActionId, PluginSettings
 ├── constants.ts              setting values and labels (section 4 tables)
 ├── hooks/
 │   ├── useDongles.ts         list_dongles() once, then follows dongles_changed
-│   └── usePluginSettings.ts  plugin settings, shared by the views
+│   └── usePluginSettings.ts  plugin settings, shared by the components
 ├── views/
-│   ├── QuickAccessPanel.tsx  overview: one DongleSection per dongle, empty state
-│   ├── Page.tsx              full-screen page frame below Steam's header
-│   ├── DongleDetailPage.tsx  full-screen route /stadiacast-adapter/dongle/:dongleId (routerHook)
-│   └── PluginSettingsPage.tsx  /stadiacast-adapter/settings: low-battery threshold, notifications,
-│                             release repository, fake dongles
+│   └── QuickAccessPanel.tsx  one DongleSection per dongle, empty state, plugin settings;
+│                             tells the backend while it is on screen (set_panel_open)
 ├── components/
-│   ├── DongleSection.tsx     "Dongle A1B2C3 · Stadia HID · 4P", player rows, Settings button
-│   ├── PlayerRow.tsx         P1 · battery % · signal bars · Identify
+│   ├── DongleSection.tsx     "Dongle A1B2C3": player rows, collapsible Settings and Firmware
+│   ├── Collapsible.tsx       row with an arrow that shows or hides the rows below it
+│   ├── PlayerRow.tsx         P1 · battery % · signal bars · A to identify
 │   ├── BatteryIcon.tsx
 │   ├── SignalBars.tsx
 │   ├── ConfirmRebootModal.tsx  explains what happens; the dongle shows "restarting" after
 │   ├── NeedsFirmware.tsx     dongle found but firmware too old: how to update it
+│   ├── PluginSettings.tsx    collapsible: low-battery threshold, notifications, release
+│   │                         repository, fake dongles
 │   ├── feedback.tsx          confirmation modal, toast when a request fails
-│   └── settings/
-│       ├── Section.tsx           section header on the detail page
+│   └── settings/             rows inside a dongle's collapsible sections
 │       ├── ModeSection.tsx       USB mode, players (both reboot)
 │       ├── AudioSection.tsx      mic mute, gain (only when the mode has audio)
 │       ├── InputSection.tsx      stick deadzone
 │       ├── PairingSection.tsx    pair now, auto-pair
-│       └── AboutSection.tsx      version, Wi-Fi channel (read-only), update available, update, reboot
+│       └── AboutSection.tsx      update, update result, Wi-Fi channel (read-only), restart
 └── utils/
     └── format.ts             q8 → "1.5x", deadzone → %, signal dBm → bars
 ```
 
 UI rules:
-- The Quick Access Menu is narrow and navigated with a controller: the overview
-  stays short; every setting lives on the detail page.
+- Everything works in the Quick Access Menu, without full-screen pages. It is
+  narrow and navigated with a controller: players are always shown; settings
+  that are rarely needed sit in collapsible sections (closed by default, kept
+  open or closed while the menu closes and reopens).
 - Settings show the dongle's reported values; no optimistic state.
 - Controls that don't apply are hidden (mic without audio: co-op, Switch Pro,
   PS3; update without home Wi-Fi saved, with a hint to set it in the web panel).

@@ -13,7 +13,6 @@ export function PlayerRow({ dongle, player, low }: { dongle: Dongle; player: Pla
     <Field
       label={`P${player.index + 1}`}
       focusable
-      padding="compact"
       onActivate={player.connected ? identify : undefined}
       onOKActionDescription={player.connected ? "Identify (rumble)" : undefined}
     >

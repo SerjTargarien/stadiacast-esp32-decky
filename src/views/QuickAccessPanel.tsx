@@ -1,13 +1,22 @@
-import { ButtonItem, Field, Navigation, PanelSection, PanelSectionRow } from "@decky/ui";
+import { Field, PanelSection, PanelSectionRow } from "@decky/ui";
+import { useQuickAccessVisible } from "@decky/api";
+import { useEffect } from "react";
+import { setPanelOpen } from "../api/backend";
 import { DongleSection } from "../components/DongleSection";
-import { ROUTE_SETTINGS } from "../constants";
+import { PluginSettings } from "../components/PluginSettings";
 import { useDongles } from "../hooks/useDongles";
 import { lowBatteryThreshold, usePluginSettings } from "../hooks/usePluginSettings";
 
 export function QuickAccessPanel() {
   const dongles = useDongles();
-  const settings = usePluginSettings();
-  const low = lowBatteryThreshold(settings);
+  const low = lowBatteryThreshold(usePluginSettings());
+  const visible = useQuickAccessVisible();
+
+  // Poll faster while the panel is on screen.
+  useEffect(() => {
+    setPanelOpen(visible);
+  }, [visible]);
+  useEffect(() => () => void setPanelOpen(false), []);
 
   return (
     <>
@@ -30,19 +39,7 @@ export function QuickAccessPanel() {
         </PanelSection>
       )}
       {dongles?.map((d) => <DongleSection key={d.id} dongle={d} low={low} />)}
-      <PanelSection>
-        <PanelSectionRow>
-          <ButtonItem
-            layout="below"
-            onClick={() => {
-              Navigation.Navigate(ROUTE_SETTINGS);
-              Navigation.CloseSideMenus();
-            }}
-          >
-            Plugin settings
-          </ButtonItem>
-        </PanelSectionRow>
-      </PanelSection>
+      <PluginSettings />
     </>
   );
 }

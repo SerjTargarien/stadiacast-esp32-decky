@@ -1,9 +1,5 @@
 // Values the firmware accepts, labelled as in its web panel (docs/PLAN.md section 4).
 
-export const ROUTE_DONGLE = "/stadiacast-adapter/dongle/:dongleId";
-export const ROUTE_SETTINGS = "/stadiacast-adapter/settings";
-export const dongleRoute = (id: string) => `/stadiacast-adapter/dongle/${encodeURIComponent(id)}`;
-
 export const WEB_PANEL = "http://192.168.4.1";
 
 export const MODES = [

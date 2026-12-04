@@ -1,18 +1,18 @@
-import { ButtonItem, Field } from "@decky/ui";
+import { PanelSectionRow, ButtonItem, Field } from "@decky/ui";
 import { action } from "../../api/backend";
 import { ActionId, Dongle, DongleStatus } from "../../api/types";
 import { WEB_PANEL } from "../../constants";
 import { confirmReboot } from "../ConfirmRebootModal";
 import { confirm, reportFailure } from "../feedback";
-import { Section } from "./Section";
 
 function lastUpdateText(dongle: Dongle) {
   const u = dongle.last_update;
   if (!u) return null;
   if (u.result === "updated") return `Updated from ${u.from} to ${u.to}.`;
-  return `Nothing was installed: still ${u.to}. The web panel's Home Wi-Fi / LAN Auto-OTA section shows why.`;
+  return `Nothing was installed. The web panel's Home Wi-Fi / LAN Auto-OTA section shows why.`;
 }
 
+/** Firmware version and update, Wi-Fi channel, restart. */
 export function AboutSection({ dongle, st }: { dongle: Dongle; st: DongleStatus }) {
   const update = () =>
     confirm(
@@ -27,46 +27,41 @@ export function AboutSection({ dongle, st }: { dongle: Dongle; st: DongleStatus 
     );
 
   const result = lastUpdateText(dongle);
-  // Unknown latest version (offline): offer the update anyway, Auto-OTA decides.
+  // Latest version unknown (offline): offer the update anyway, Auto-OTA decides.
   const canUpdate = dongle.update_available || dongle.latest_version === null;
 
   return (
-    <Section title="Dongle">
-      <Field
-        label="Firmware"
-        description={
-          dongle.update_available
-            ? `Version ${dongle.latest_version} is available.`
-            : dongle.latest_version
-              ? "Up to date."
-              : undefined
-        }
-        focusable
-      >
-        {dongle.version}
-      </Field>
-      {result && <Field label={result} focusable />}
+    <>
+      {result && (
+        <PanelSectionRow>
+          <Field description={result} focusable />
+        </PanelSectionRow>
+      )}
       {st.home_wifi && canUpdate && (
-        <ButtonItem layout="below" onClick={update}>
-          {dongle.update_available ? `Update to ${dongle.latest_version}` : "Update via Auto-OTA"}
-        </ButtonItem>
+        <PanelSectionRow>
+          <ButtonItem layout="below" onClick={update}>
+            {dongle.update_available ? `Update to ${dongle.latest_version}` : "Update via Auto-OTA"}
+          </ButtonItem>
+        </PanelSectionRow>
       )}
       {!st.home_wifi && dongle.update_available && (
-        <Field
-          label="Update from here"
-          description={`Save your home Wi-Fi in the web panel first: join the dongle's Wi-Fi from a phone, open ${WEB_PANEL}, Home Wi-Fi / LAN Auto-OTA.`}
-          focusable
-        />
+        <PanelSectionRow>
+          <Field
+            description={`To update from here, save your home Wi-Fi in the web panel: join the dongle's Wi-Fi from a phone and open ${WEB_PANEL}.`}
+            focusable
+          />
+        </PanelSectionRow>
       )}
-      <Field label="Wi-Fi channel" focusable>
-        {st.channel}
-      </Field>
-      <Field label="Dongle ID" focusable>
-        {dongle.id.match(/../g)?.join(":")}
-      </Field>
-      <ButtonItem layout="below" onClick={reboot}>
-        Restart dongle
-      </ButtonItem>
-    </Section>
+      <PanelSectionRow>
+        <Field label="Wi-Fi channel" focusable>
+          {st.channel}
+        </Field>
+      </PanelSectionRow>
+      <PanelSectionRow>
+        <ButtonItem layout="below" onClick={reboot}>
+          Restart dongle
+        </ButtonItem>
+      </PanelSectionRow>
+    </>
   );
 }

@@ -84,8 +84,8 @@ class Plugin:
     async def action(self, dongle_id: str, action_id: int, arg: int):
         return await self.registry.action(dongle_id, int(action_id), int(arg))
 
-    async def set_page_open(self, dongle_id: str, is_open: bool):
-        await self.registry.set_page_open(dongle_id, is_open)
+    async def set_panel_open(self, is_open: bool):
+        self.registry.set_panel_open(is_open)
 
     async def get_plugin_settings(self):
         return self.settings

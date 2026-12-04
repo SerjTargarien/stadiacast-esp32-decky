@@ -1,10 +1,9 @@
-import { ButtonItem, ToggleField } from "@decky/ui";
+import { PanelSectionRow, ButtonItem, ToggleField } from "@decky/ui";
 import { toaster } from "@decky/api";
 import { action, setSetting } from "../../api/backend";
 import { ActionId, Dongle, DongleStatus, SettingId } from "../../api/types";
 import { dongleTitle } from "../../utils/format";
 import { reportFailure } from "../feedback";
-import { Section } from "./Section";
 
 export function PairingSection({ dongle, st }: { dongle: Dongle; st: DongleStatus }) {
   const pair = async () => {
@@ -15,22 +14,22 @@ export function PairingSection({ dongle, st }: { dongle: Dongle; st: DongleStatu
     }
   };
   return (
-    <Section title="Pairing">
-      <ButtonItem
-        layout="below"
-        description="Pairs a Stadia controller that is blinking orange."
-        onClick={pair}
-      >
-        Pair a controller now
-      </ButtonItem>
-      <ToggleField
-        label="Auto-pair"
-        description="Pair controllers blinking orange without asking."
-        checked={st.auto_pair}
-        onChange={async (on) => {
-          reportFailure(dongle, await setSetting(dongle.id, SettingId.AutoPair, on ? 1 : 0), "Auto-pair");
-        }}
-      />
-    </Section>
+    <>
+      <PanelSectionRow>
+        <ToggleField
+          label="Auto-pair"
+          description="Pairs controllers blinking orange on its own."
+          checked={st.auto_pair}
+          onChange={async (on) => {
+            reportFailure(dongle, await setSetting(dongle.id, SettingId.AutoPair, on ? 1 : 0), "Auto-pair");
+          }}
+        />
+      </PanelSectionRow>
+      <PanelSectionRow>
+        <ButtonItem layout="below" onClick={pair}>
+          Pair a controller now
+        </ButtonItem>
+      </PanelSectionRow>
+    </>
   );
 }
