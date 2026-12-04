@@ -384,7 +384,7 @@ src/
 │       ├── PairingSection.tsx    pair now, auto-pair
 │       └── AboutSection.tsx      update, update result, Wi-Fi channel (read-only), restart
 └── utils/
-    └── format.ts             q8 → "1.5x", deadzone → %, signal dBm → bars
+    └── format.ts             mode names, signal dBm → bars
 ```
 
 UI rules:

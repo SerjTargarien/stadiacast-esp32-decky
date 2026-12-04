@@ -16,7 +16,6 @@ STATUS_MIN_LEN = 28  # v1 length
 
 # USB modes (STATUS byte 1, SET 1)
 MODE_STADIA_HID, MODE_XINPUT, MODE_DS4, MODE_SWITCH_PRO, MODE_PS3 = range(5)
-MODE_NAMES = ["Stadia HID", "XInput", "DualShock 4", "Switch Pro", "PS3 (DS3)"]
 SINGLE_PLAYER_MODES = (MODE_DS4, MODE_SWITCH_PRO, MODE_PS3)  # fall back to XInput with Players > 1
 
 # Settings (SET wIndex) and their accepted values

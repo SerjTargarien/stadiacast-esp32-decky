@@ -29,7 +29,6 @@ class Dongle:
         self.key = None          # device key while attached
         self.device = None
         self.version = None
-        self.protocol = None
         self.status = None       # parse_status() result
         self.serial = None       # only for needs_firmware
         self.since = 0.0         # when restarting/updating started
@@ -189,7 +188,7 @@ class DongleRegistry:
             }
         d.state = OK
         d.device, d.key = dev, c.key
-        d.version, d.protocol = info["version"], info["protocol"]
+        d.version = info["version"]
         d.next_poll = 0.0
         self.log.info("%s %s: dongle %s, firmware %s", c.key, c.vid_pid, d.id, d.version)
         await self.poll(d)
