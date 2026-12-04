@@ -16,6 +16,7 @@ POLL_S = 3.0           # STATUS per dongle
 POLL_PANEL_S = 1.0     # ... while the Quick Access panel is open
 RESTART_TIMEOUT_S = 90
 UPDATE_TIMEOUT_S = 300
+PROBE_TRIES = 3        # USB errors (not refusals) before a device is ignored
 STALE_S = 15           # how long a dongle's old device is ignored after a reboot request
 LOW_BATTERY_DEFAULT = 20
 
@@ -73,6 +74,7 @@ class DongleRegistry:
         self.dongles = {}           # id -> Dongle, in the order they were found
         self.ignored = set()        # keys of devices that aren't dongles with the protocol
         self.stale = {}             # key -> until: a rebooting dongle's old device
+        self.failures = {}          # key -> failed probes
         self.low = set()            # (dongle id, player index) below the threshold
         self.panel_open = False
         self.next_scan = 0.0
@@ -100,6 +102,7 @@ class DongleRegistry:
         self.dongles.clear()
         self.ignored.clear()
         self.stale.clear()
+        self.failures.clear()
         self.low.clear()
         self.source = source
         self.next_scan = 0.0
@@ -139,6 +142,7 @@ class DongleRegistry:
         now = time.monotonic()
         present = {c.key for c in candidates}
         self.ignored &= present
+        self.failures = {k: n for k, n in self.failures.items() if k in present}
         self.stale = {k: t for k, t in self.stale.items() if k in present and t > now}
 
         for d in list(self.dongles.values()):
@@ -153,17 +157,31 @@ class DongleRegistry:
                 continue
             await self.probe(c)
 
+    def probe_failed(self, c, e):
+        """A USB error other than a refusal: try again at the next scans, then give up."""
+        n = self.failures.get(c.key, 0) + 1
+        self.failures[c.key] = n
+        self.log.info("%s %s: probe failed (%s), attempt %d", c.key, c.vid_pid, e, n)
+        return n >= PROBE_TRIES
+
     async def probe(self, c):
         try:
             dev = await self.io(self.source.open, c)
-        except (Gone, OSError) as e:
-            self.log.info("%s %s: can't open (%s)", c.key, c.vid_pid, e)
-            self.ignored.add(c.key)
+        except Gone:
+            return
+        except OSError as e:
+            if self.probe_failed(c, e):
+                self.ignored.add(c.key)
             return
         try:
             info = p.parse_info(await self.io(dev.get_info))
-        except (Refused, p.ProtocolError, Gone, OSError) as e:
+        except Gone:
             await self.io(dev.close)
+            return
+        except (Refused, p.ProtocolError, OSError) as e:
+            await self.io(dev.close)
+            if isinstance(e, OSError) and not self.probe_failed(c, e):
+                return
             if c.serial.startswith(p.OLD_FIRMWARE_SERIAL_PREFIXES):
                 d = self.dongles.get("serial:" + c.serial) or Dongle("serial:" + c.serial)
                 d.state, d.serial, d.key = NEEDS_FIRMWARE, c.serial, c.key
@@ -173,6 +191,7 @@ class DongleRegistry:
                 self.log.info("%s %s: not a dongle with the USB protocol (%s)", c.key, c.vid_pid, e)
             self.ignored.add(c.key)
             return
+        self.failures.pop(c.key, None)
 
         d = self.dongles.get(info["id"])
         if d is None:

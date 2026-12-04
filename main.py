@@ -7,6 +7,7 @@ import decky
 from stadiacast_adapter import releases
 from stadiacast_adapter.dongles import DongleRegistry
 from stadiacast_adapter.mock import MockSource
+from stadiacast_adapter.usb import UsbSource
 
 SETTINGS_FILE = os.path.join(decky.DECKY_PLUGIN_SETTINGS_DIR, "settings.json")
 DEFAULT_SETTINGS = {
@@ -70,8 +71,7 @@ class Plugin:
         self.latest.set_repo(s["release_repo"])
         self.registry.set_low_battery(s["low_battery_threshold"], s["notifications"])
         if source_changed:
-            # Step 3 adds the USB source for mock off.
-            await self.registry.set_source(MockSource(lambda: self.latest.version) if s["mock"] else None)
+            await self.registry.set_source(MockSource(lambda: self.latest.version) if s["mock"] else UsbSource())
 
     # ---- called by the frontend ---------------------------------------------
 

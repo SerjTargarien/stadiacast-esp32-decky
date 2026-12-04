@@ -327,7 +327,8 @@ install 5.x: don't use it until then.
   decides: `STADIA-WIFI-S3-…` or `STADIA-XIN-S3-…` is a dongle with older
   firmware ("needs firmware update"); anything else is ignored from then on (a
   real controller, or an older dongle in DS4/Switch/PS3 mode, which can't be
-  told apart).
+  told apart). Other USB errors (not a refusal) are retried at the next scans
+  and treated like a refusal after 3 tries.
 - Every ~3 s per dongle: GET_STATUS (every 1 s while the Quick Access panel is open). Emit an
   event only when something changed.
 - After a SET that reboots, or ACTION 3/4: mark the dongle "restarting" (or

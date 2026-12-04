@@ -5,6 +5,7 @@ import os
 import sys
 import time
 import unittest
+import unittest.mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "py_modules"))
 
@@ -187,6 +188,30 @@ class RegistryTest(unittest.IsolatedAsyncioTestCase):
         finally:
             dongles.RESTART_TIMEOUT_S = saved
             mock.REBOOT_S = 0.3
+
+    async def test_usb_errors_while_probing_are_retried(self):
+        fails = {"n": 2}
+        orig = mock.FakeDevice.get_info
+
+        def flaky(dev):
+            if dev.key.startswith("mock:0.") and fails["n"]:
+                fails["n"] -= 1
+                raise OSError(71, "Protocol error")
+            return orig(dev)
+
+        with unittest.mock.patch.object(mock.FakeDevice, "get_info", flaky):
+            await self.found()
+        self.assertEqual(self.get(A)["state"], "ok")
+
+    async def test_device_failing_every_probe_is_ignored(self):
+        def broken(dev):
+            raise OSError(71, "Protocol error")
+
+        with unittest.mock.patch.object(mock.FakeDevice, "get_info", broken):
+            await self.run_until(lambda: len(self.reg.ignored) == 4)
+        # Devices with a dongle's USB serial that never answer are shown as needing firmware.
+        self.assertEqual([d["name"] for d in self.reg.snapshot()], ["A1B2C3", "D4E5F6", "0A1B2C"])
+        self.assertEqual({d["state"] for d in self.reg.snapshot()}, {"needs_firmware"})
 
     async def test_unplugged_dongle_disappears(self):
         await self.found()
