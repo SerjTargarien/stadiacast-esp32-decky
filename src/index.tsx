@@ -1,41 +1,31 @@
-import { PanelSection, PanelSectionRow, Field, staticClasses } from "@decky/ui";
-import { callable, definePlugin } from "@decky/api";
-import { useEffect, useState } from "react";
+import { staticClasses } from "@decky/ui";
+import { addEventListener, definePlugin, removeEventListener, toaster } from "@decky/api";
 import { FaGamepad } from "react-icons/fa";
+import type { BatteryLowEvent, Dongle } from "./api/types";
+import { loadDongles, setDongles } from "./hooks/useDongles";
+import { loadPluginSettings } from "./hooks/usePluginSettings";
+import { dongleTitle } from "./utils/format";
+import { QuickAccessPanel } from "./views/QuickAccessPanel";
 
-type BackendInfo = { root: boolean; python: string; decky: string };
+export default definePlugin(() => {
+  const onChanged = addEventListener<[Dongle[]]>("dongles_changed", (list) => setDongles(list));
+  const onBatteryLow = addEventListener<[BatteryLowEvent]>("battery_low", (e) => {
+    toaster.toast({
+      title: `Low battery: P${e.player}`,
+      body: `${dongleTitle(e.dongle)}: ${e.battery}%`,
+    });
+  });
+  loadDongles();
+  loadPluginSettings();
 
-const backendInfo = callable<[], BackendInfo>("backend_info");
-
-function QuickAccessPanel() {
-  const [info, setInfo] = useState<BackendInfo | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    backendInfo().then(setInfo, (e) => setError(String(e)));
-  }, []);
-
-  return (
-    <PanelSection title="Backend">
-      <PanelSectionRow>
-        <Field label="Status" focusable>
-          {error ?? (info ? (info.root ? "Running as root" : "Not running as root") : "Starting…")}
-        </Field>
-      </PanelSectionRow>
-      {info && (
-        <PanelSectionRow>
-          <Field label="Python / Decky" focusable>
-            {info.python} / {info.decky}
-          </Field>
-        </PanelSectionRow>
-      )}
-    </PanelSection>
-  );
-}
-
-export default definePlugin(() => ({
-  name: "Stadiacast Adapter",
-  titleView: <div className={staticClasses.Title}>Stadiacast Adapter</div>,
-  content: <QuickAccessPanel />,
-  icon: <FaGamepad />,
-}));
+  return {
+    name: "Stadiacast Adapter",
+    titleView: <div className={staticClasses.Title}>Stadiacast Adapter</div>,
+    content: <QuickAccessPanel />,
+    icon: <FaGamepad />,
+    onDismount() {
+      removeEventListener("dongles_changed", onChanged);
+      removeEventListener("battery_low", onBatteryLow);
+    },
+  };
+});

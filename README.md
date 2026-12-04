@@ -10,11 +10,15 @@ Decky Loader plugin for Stadiacast-ESP32 Wi-Fi dongles: controller battery, char
 
 Every push builds a zip too: it's the artifact of the "Build" workflow run.
 
+To try the plugin without a dongle, turn on "Fake dongles" in its settings
+(Plugin settings at the bottom of its panel).
+
 ## Build
 
 ```bash
 pnpm install
 pnpm run build
+python3 -m unittest discover tests
 ```
 
 `docs/PLAN.md` describes the dongle's USB protocol and the plugin's design.
