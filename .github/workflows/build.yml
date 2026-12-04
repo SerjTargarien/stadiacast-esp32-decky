@@ -24,6 +24,7 @@ jobs:
           node-version: 22
           cache: pnpm
 
+      - run: python3 -m unittest discover -v tests
       - run: pnpm install --frozen-lockfile
       - run: pnpm run typecheck
       - run: pnpm run build

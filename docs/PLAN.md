@@ -294,13 +294,15 @@ install 5.x: don't use it until then.
 ├── package.json             frontend build: pnpm i && pnpm run build -> dist/index.js
 ├── main.py                  class Plugin: methods for the frontend, _main() poll loop
 ├── py_modules/              on the backend's import path; standard library only
-│   └── stadia_adapter/
+│   └── stadiacast_adapter/
 │       ├── protocol.py      request codes, INFO/STATUS parsing (struct), setting/action IDs
+│       ├── transport.py     what the registry needs from a source of devices (USB or fake)
 │       ├── usb.py           control transfers via usbfs (USBDEVFS_CONTROL ioctl, ctypes + fcntl), from tools/usbctl.py
 │       ├── discovery.py     candidate devices from /sys/bus/usb/devices (VID:PID table above), from tools/usbctl.py
 │       ├── dongles.py       registry by dongle ID, polling, change detection
-│       ├── mock.py          fake dongles for UI work before the firmware is ready
+│       ├── mock.py          fake dongles (same bytes as the firmware), "Fake dongles" in plugin settings
 │       └── releases.py      latest release version from GitHub, for "update available"
+├── tests/                   backend tests against the fake dongles (python3 -m unittest discover tests)
 ├── src/                     frontend, see below
 ├── .github/workflows/build.yml  builds and zips the plugin on every push
 ├── LICENSE                  own license on top, the template's BSD-3 below it
@@ -337,7 +339,7 @@ install 5.x: don't use it until then.
 
 | Method | Returns |
 |---|---|
-| `list_dongles()` | Dongles: ID, firmware version, state (`ok` / `restarting` / `needs_firmware`), status fields, players |
+| `list_dongles()` | Dongles: ID, firmware version, state (`ok` / `restarting` / `updating` / `needs_firmware`), status fields, players, latest version, result of the last update |
 | `set_setting(dongle_id, setting_id, value)` | `{ok, reboots}` |
 | `action(dongle_id, action_id, arg)` | `{ok}` |
 | `set_page_open(dongle_id, open)` | nothing: switches that dongle to fast polling |
@@ -353,17 +355,20 @@ install 5.x: don't use it until then.
 ```
 src/
 ├── index.tsx                 definePlugin: name, titleView, icon, <QuickAccessPanel/>,
-│                             registers the detail route and listeners; removes both in onDismount
+│                             registers the routes and listeners; removes them in onDismount
 ├── api/
 │   ├── backend.ts            typed callable() wrappers for the contract above
 │   └── types.ts              Dongle, Player, DongleState, SettingId, ActionId, PluginSettings
 ├── constants.ts              setting values and labels (section 4 tables)
 ├── hooks/
-│   └── useDongles.ts         list_dongles() once, then follows dongles_changed
+│   ├── useDongles.ts         list_dongles() once, then follows dongles_changed
+│   └── usePluginSettings.ts  plugin settings, shared by the views
 ├── views/
 │   ├── QuickAccessPanel.tsx  overview: one DongleSection per dongle, empty state
-│   ├── DongleDetailPage.tsx  full-screen route /stadia-adapter/:dongleId (routerHook)
-│   └── PluginSettingsPage.tsx  low-battery threshold, notifications, release repository
+│   ├── Page.tsx              full-screen page frame below Steam's header
+│   ├── DongleDetailPage.tsx  full-screen route /stadiacast-adapter/dongle/:dongleId (routerHook)
+│   └── PluginSettingsPage.tsx  /stadiacast-adapter/settings: low-battery threshold, notifications,
+│                             release repository, fake dongles
 ├── components/
 │   ├── DongleSection.tsx     "Dongle A1B2C3 · Stadia HID · 4P", player rows, Settings button
 │   ├── PlayerRow.tsx         P1 · battery % · signal bars · Identify
@@ -371,7 +376,9 @@ src/
 │   ├── SignalBars.tsx
 │   ├── ConfirmRebootModal.tsx  explains what happens; the dongle shows "restarting" after
 │   ├── NeedsFirmware.tsx     dongle found but firmware too old: how to update it
+│   ├── feedback.tsx          confirmation modal, toast when a request fails
 │   └── settings/
+│       ├── Section.tsx           section header on the detail page
 │       ├── ModeSection.tsx       USB mode, players (both reboot)
 │       ├── AudioSection.tsx      mic mute, gain (only when the mode has audio)
 │       ├── InputSection.tsx      stick deadzone
