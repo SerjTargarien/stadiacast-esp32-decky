@@ -1,13 +1,13 @@
-// Values the firmware accepts, labelled as in its web panel (docs/PLAN.md section 4).
+// Values the firmware accepts (docs/PLAN.md section 4). Mode names are short for the narrow panel.
 
 export const WEB_PANEL = "http://192.168.4.1";
 
 export const MODES = [
-  { value: 0, label: "Stadia HID" },
+  { value: 0, label: "Stadia" },
   { value: 1, label: "XInput" },
-  { value: 2, label: "DualShock 4" },
-  { value: 3, label: "Switch Pro" },
-  { value: 4, label: "PS3 (DS3)" },
+  { value: 2, label: "DS4" },
+  { value: 3, label: "Switch" },
+  { value: 4, label: "DS3" },
 ];
 export const SINGLE_PLAYER_MODES = [2, 3, 4]; // run as XInput with more than 1 player
 export const XINPUT = 1;

@@ -18,7 +18,7 @@ export function ModeSection({ dongle, st }: { dongle: Dongle; st: DongleStatus }
       `Switch to ${modeName(mode)}?`,
       fallback ? `It has one player: with ${st.players} players the dongle runs as XInput until you go back to 1.` : "",
       "Switch and restart",
-      () => change(SettingId.Mode, mode, "USB mode"),
+      () => change(SettingId.Mode, mode, "Mode"),
     );
   };
 
@@ -40,7 +40,7 @@ export function ModeSection({ dongle, st }: { dongle: Dongle; st: DongleStatus }
     <>
       <PanelSectionRow>
         <DropdownItem
-          label="USB mode"
+          label="Mode"
           rgOptions={MODES.map((m) => ({ data: m.value, label: m.label }))}
           selectedOption={st.mode}
           onChange={(o) => pickMode(o.data)}

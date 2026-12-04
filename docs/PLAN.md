@@ -378,7 +378,7 @@ src/
 │   │                         repository, fake dongles
 │   ├── feedback.tsx          confirmation modal, toast when a request fails
 │   └── settings/             rows inside a dongle's collapsible sections
-│       ├── ModeSection.tsx       USB mode, players (both reboot)
+│       ├── ModeSection.tsx       mode, players (both reboot)
 │       ├── AudioSection.tsx      mic mute, gain (only when the mode has audio)
 │       ├── InputSection.tsx      stick deadzone
 │       ├── PairingSection.tsx    pair now, auto-pair
@@ -392,6 +392,8 @@ UI rules:
   narrow and navigated with a controller: players are always shown; settings
   that are rarely needed sit in collapsible sections (closed by default, kept
   open or closed while the menu closes and reopens).
+- Short names for the narrow panel: the setting is "Mode", and the modes are
+  Stadia, XInput, DS4, Switch and DS3.
 - Settings show the dongle's reported values; no optimistic state.
 - Controls that don't apply are hidden (mic without audio: co-op, Switch Pro,
   PS3; update without home Wi-Fi saved, with a hint to set it in the web panel).
