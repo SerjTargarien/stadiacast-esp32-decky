@@ -87,6 +87,10 @@ class Plugin:
     async def set_panel_open(self, is_open: bool):
         self.registry.set_panel_open(is_open)
 
+    async def log_debug(self, text: str):
+        """Temporary: the frontend's Steam controller log."""
+        decky.logger.info("%s", str(text)[:8000])
+
     async def get_plugin_settings(self):
         return self.settings
 
