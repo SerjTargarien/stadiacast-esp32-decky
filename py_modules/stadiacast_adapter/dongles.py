@@ -16,6 +16,7 @@ POLL_S = 3.0           # STATUS per dongle
 POLL_PANEL_S = 1.0     # ... while the Quick Access panel is open
 RESTART_TIMEOUT_S = 90
 UPDATE_TIMEOUT_S = 300
+PROBE_TRIES = 3        # USB errors (not refusals) before a device is ignored
 STALE_S = 15           # how long a dongle's old device is ignored after a reboot request
 LOW_BATTERY_DEFAULT = 20
 
@@ -31,17 +32,19 @@ class Dongle:
         self.version = None
         self.status = None       # parse_status() result
         self.serial = None       # only for needs_firmware
+        self.ssid = None         # Wi-Fi name from INFO (firmware serj.6 on)
         self.since = 0.0         # when restarting/updating started
         self.version_before = None
         self.last_update = None  # {"result", "from", "to"} after an update
         self.next_poll = 0.0
 
-    def name(self):
+    def tail(self):
+        """Last 3 bytes of the MAC, as in the USB serial."""
         if self.serial:
             return self.serial.rsplit("-", 1)[-1]
-        return self.id[6:].upper()  # last 3 bytes of the MAC, as in the USB serial
+        return self.id[6:].upper()
 
-    def snapshot(self, latest):
+    def snapshot(self, latest, name):
         st = self.status if self.state == OK else None
         players = []
         if st:
@@ -49,7 +52,7 @@ class Dongle:
                 players.append(dict(pl, index=i))
         return {
             "id": self.id,
-            "name": self.name(),
+            "name": name,
             "state": self.state,
             "version": self.version,
             "serial": self.serial,
@@ -73,6 +76,7 @@ class DongleRegistry:
         self.dongles = {}           # id -> Dongle, in the order they were found
         self.ignored = set()        # keys of devices that aren't dongles with the protocol
         self.stale = {}             # key -> until: a rebooting dongle's old device
+        self.failures = {}          # key -> failed probes
         self.low = set()            # (dongle id, player index) below the threshold
         self.panel_open = False
         self.next_scan = 0.0
@@ -100,6 +104,7 @@ class DongleRegistry:
         self.dongles.clear()
         self.ignored.clear()
         self.stale.clear()
+        self.failures.clear()
         self.low.clear()
         self.source = source
         self.next_scan = 0.0
@@ -139,6 +144,7 @@ class DongleRegistry:
         now = time.monotonic()
         present = {c.key for c in candidates}
         self.ignored &= present
+        self.failures = {k: n for k, n in self.failures.items() if k in present}
         self.stale = {k: t for k, t in self.stale.items() if k in present and t > now}
 
         for d in list(self.dongles.values()):
@@ -153,17 +159,31 @@ class DongleRegistry:
                 continue
             await self.probe(c)
 
+    def probe_failed(self, c, e):
+        """A USB error other than a refusal: try again at the next scans, then give up."""
+        n = self.failures.get(c.key, 0) + 1
+        self.failures[c.key] = n
+        self.log.info("%s %s: probe failed (%s), attempt %d", c.key, c.vid_pid, e, n)
+        return n >= PROBE_TRIES
+
     async def probe(self, c):
         try:
             dev = await self.io(self.source.open, c)
-        except (Gone, OSError) as e:
-            self.log.info("%s %s: can't open (%s)", c.key, c.vid_pid, e)
-            self.ignored.add(c.key)
+        except Gone:
+            return
+        except OSError as e:
+            if self.probe_failed(c, e):
+                self.ignored.add(c.key)
             return
         try:
             info = p.parse_info(await self.io(dev.get_info))
-        except (Refused, p.ProtocolError, Gone, OSError) as e:
+        except Gone:
             await self.io(dev.close)
+            return
+        except (Refused, p.ProtocolError, OSError) as e:
+            await self.io(dev.close)
+            if isinstance(e, OSError) and not self.probe_failed(c, e):
+                return
             if c.serial.startswith(p.OLD_FIRMWARE_SERIAL_PREFIXES):
                 d = self.dongles.get("serial:" + c.serial) or Dongle("serial:" + c.serial)
                 d.state, d.serial, d.key = NEEDS_FIRMWARE, c.serial, c.key
@@ -173,6 +193,7 @@ class DongleRegistry:
                 self.log.info("%s %s: not a dongle with the USB protocol (%s)", c.key, c.vid_pid, e)
             self.ignored.add(c.key)
             return
+        self.failures.pop(c.key, None)
 
         d = self.dongles.get(info["id"])
         if d is None:
@@ -188,7 +209,7 @@ class DongleRegistry:
             }
         d.state = OK
         d.device, d.key = dev, c.key
-        d.version = info["version"]
+        d.version, d.ssid = info["version"], info["ssid"]
         d.next_poll = 0.0
         self.log.info("%s %s: dongle %s, firmware %s", c.key, c.vid_pid, d.id, d.version)
         await self.poll(d)
@@ -229,9 +250,19 @@ class DongleRegistry:
 
     # ---- events ---------------------------------------------------------------
 
+    def display_name(self, d):
+        """The dongle's Wi-Fi name; with the MAC tail when another known dongle
+        (restarting and updating ones too) has the same name, the default
+        STADIA_ESP32 being the usual case; "Dongle A1B2C3" without a name."""
+        if not d.ssid:
+            return "Dongle " + d.tail()
+        if any(o is not d and o.ssid == d.ssid for o in self.dongles.values()):
+            return "%s · %s" % (d.ssid, d.tail())
+        return d.ssid
+
     def snapshot(self):
         latest = self.latest.version if self.latest else None
-        return [d.snapshot(latest) for d in self.dongles.values()]
+        return [d.snapshot(latest, self.display_name(d)) for d in self.dongles.values()]
 
     async def publish(self):
         snap = self.snapshot()
@@ -250,7 +281,7 @@ class DongleRegistry:
                 self.low.add(key)
                 if self.notifications:
                     asyncio.get_running_loop().create_task(
-                        self.emit("battery_low", {"dongle": d.name(), "player": i + 1, "battery": pl["battery"]}))
+                        self.emit("battery_low", {"dongle": self.display_name(d), "player": i + 1, "battery": pl["battery"]}))
             elif not low:
                 self.low.discard(key)
 

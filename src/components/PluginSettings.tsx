@@ -43,14 +43,6 @@ export function PluginSettings() {
             </ButtonItem>
           </PanelSectionRow>
         )}
-        <PanelSectionRow>
-          <ToggleField
-            label="Fake dongles"
-            description="Simulated dongles, to try the plugin without hardware."
-            checked={settings.mock}
-            onChange={(on) => updatePluginSettings({ mock: on })}
-          />
-        </PanelSectionRow>
       </Collapsible>
     </PanelSection>
   );

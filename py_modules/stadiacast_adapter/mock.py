@@ -16,8 +16,9 @@ PAIR_S = 3
 
 
 class FakeDongle:
-    def __init__(self, dongle_id, version, mode, players, home_wifi, controllers, headset=False):
+    def __init__(self, dongle_id, version, mode, players, home_wifi, controllers, headset=False, ssid=None):
         self.id = dongle_id
+        self.ssid = ssid  # None: firmware before serj.6, no name in INFO
         self.version = version
         self.saved_mode = mode
         self.players = players
@@ -107,7 +108,7 @@ class FakeDevice(Device):
         d = self._dongle()
         if not isinstance(d, FakeDongle):
             raise Refused("no protocol")
-        return p.build_info(d.id, d.version)
+        return p.build_info(d.id, d.version, d.ssid)
 
     def get_status(self):
         d = self._dongle()
@@ -168,9 +169,9 @@ class MockSource(Source):
     def __init__(self, latest_version=lambda: None):
         self.latest_version = latest_version  # firmware version an update installs
         self.devices = [
-            FakeDongle("3030f9a1b2c3", "1.8.10-serj.5", p.MODE_STADIA_HID, 4, True,
+            FakeDongle("3030f9a1b2c3", "1.8.10-serj.6", p.MODE_STADIA_HID, 4, True,
                        [[82, p.CHARGE_BATTERY, -52], [40, p.CHARGE_CHARGING, -67],
-                        [23, p.CHARGE_BATTERY, -79], None]),
+                        [23, p.CHARGE_BATTERY, -79], None], ssid="Living room"),
             FakeDongle("3030f9d4e5f6", "1.8.10-serj.5", p.MODE_XINPUT, 1, False,
                        [[64, p.CHARGE_BATTERY, -58]], headset=True),
             OtherDevice("1209:9401", "STADIA-XIN-S3-0A1B2C"),  # dongle with firmware before the protocol

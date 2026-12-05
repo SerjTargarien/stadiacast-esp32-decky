@@ -1,4 +1,4 @@
-import { MODES } from "../constants";
+import { MODES, SINGLE_PLAYER_MODES, XINPUT } from "../constants";
 
 export const modeName = (mode: number) => MODES.find((m) => m.value === mode)?.label ?? `Mode ${mode}`;
 
@@ -12,4 +12,6 @@ export function signalBars(dbm: number): number | null {
   return 0;
 }
 
-export const dongleTitle = (name: string) => `Dongle ${name}`;
+/** The mode the dongle runs as: XInput when a 1-player mode is set with more players. */
+export const effectiveMode = (st: { mode: number; players: number }) =>
+  st.players > 1 && SINGLE_PLAYER_MODES.includes(st.mode) ? XINPUT : st.mode;
