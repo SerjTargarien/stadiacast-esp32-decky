@@ -321,7 +321,7 @@ install 5.x: don't use it until then.
 │       ├── usb.py           control transfers via usbfs (USBDEVFS_CONTROL ioctl, ctypes + fcntl), from tools/usbctl.py
 │       ├── discovery.py     candidate devices from /sys/bus/usb/devices (VID:PID table above), from tools/usbctl.py
 │       ├── dongles.py       registry by dongle ID, polling, change detection
-│       ├── mock.py          fake dongles (same bytes as the firmware), "Fake dongles" in plugin settings
+│       ├── mock.py          fake dongles (same bytes as the firmware), on with "mock": true in settings.json
 │       └── releases.py      latest release version from GitHub, for "update available"
 ├── tests/                   backend tests against the fake dongles (python3 -m unittest discover tests)
 ├── src/                     frontend, see below
@@ -400,7 +400,7 @@ src/
 │   ├── ConfirmRebootModal.tsx  explains what happens; the dongle shows "restarting" after
 │   ├── NeedsFirmware.tsx     dongle found but firmware too old: how to update it
 │   ├── PluginSettings.tsx    collapsible: low-battery threshold, notifications, release
-│   │                         repository, fake dongles
+│   │                         repository
 │   ├── feedback.tsx          confirmation modal, toast when a request fails
 │   └── settings/             rows inside a dongle's Settings, in this order
 │       ├── ModeSection.tsx       mode, players (both reboot)
