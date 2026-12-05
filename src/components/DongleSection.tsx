@@ -1,6 +1,6 @@
 import { Field, PanelSection, PanelSectionRow } from "@decky/ui";
 import type { Dongle } from "../api/types";
-import { dongleTitle, modeName } from "../utils/format";
+import { modeName } from "../utils/format";
 import { Collapsible } from "./Collapsible";
 import { NeedsFirmware } from "./NeedsFirmware";
 import { PlayerRow } from "./PlayerRow";
@@ -13,7 +13,7 @@ import { PairingSection } from "./settings/PairingSection";
 export function DongleSection({ dongle, low }: { dongle: Dongle; low: number }) {
   const st = dongle.status;
   return (
-    <PanelSection title={dongleTitle(dongle.name)}>
+    <PanelSection title={dongle.name}>
       {dongle.state === "needs_firmware" && <NeedsFirmware />}
       {dongle.state === "restarting" && (
         <PanelSectionRow>

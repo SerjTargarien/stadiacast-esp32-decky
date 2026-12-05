@@ -9,9 +9,12 @@ MARKER = 0x5344  # "SD", wValue of every request
 
 GET_INFO, GET_STATUS, SET, ACTION = 0xA0, 0xA1, 0xA2, 0xA3
 REQ_IN, REQ_OUT = 0xC0, 0x40  # vendor, device recipient
-GET_LENGTH = 64
+# Ask for more than any structure: the reply is as long as the firmware's
+# structure, so appended fields arrive without a plugin change.
+GET_LENGTH = 255
 
 INFO_MIN_LEN = 36    # up to and including the firmware version
+INFO_NAME_LEN = 72   # with the dongle's Wi-Fi name, from firmware serj.6
 STATUS_MIN_LEN = 28  # v1 length
 
 # USB modes (STATUS byte 1, SET 1)
@@ -72,6 +75,9 @@ def parse_info(b):
         "length": b[5],
         "id": b[6:12].hex(),
         "version": b[12:36].split(b"\0")[0].decode("ascii", "replace"),
+        # Wi-Fi name (SSID): UTF-8 as typed in the web panel, no NUL when 32 bytes long
+        "ssid": (b[40:72].split(b"\0")[0].decode("utf-8", "replace") or None)
+        if len(b) >= INFO_NAME_LEN and b[5] >= INFO_NAME_LEN else None,
     }
 
 
@@ -106,10 +112,15 @@ def parse_status(b):
     return st
 
 
-def build_info(dongle_id, version):
-    """INFO as the firmware sends it (used by the fake dongles)."""
+def build_info(dongle_id, version, ssid=None):
+    """INFO as the firmware sends it (used by the fake dongles): 72 bytes with a
+    Wi-Fi name (serj.6 on), 40 without (serj.5)."""
     v = version.encode("ascii")[:23]
-    return b"SDNG" + bytes([PROTO_VERSION, 40]) + bytes.fromhex(dongle_id) + v.ljust(24, b"\0") + bytes(4)
+    length = INFO_NAME_LEN if ssid is not None else 40
+    out = b"SDNG" + bytes([PROTO_VERSION, length]) + bytes.fromhex(dongle_id) + v.ljust(24, b"\0") + bytes(4)
+    if ssid is not None:
+        out += ssid.encode("utf-8")[:32].ljust(32, b"\0")
+    return out
 
 
 def build_status(st):

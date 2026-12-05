@@ -2,7 +2,6 @@ import { ConfirmModal, showModal } from "@decky/ui";
 import { toaster } from "@decky/api";
 import type { ReactNode } from "react";
 import type { ActionResult, Dongle } from "../api/types";
-import { dongleTitle } from "../utils/format";
 
 const REASONS: Record<string, string> = {
   not_ready: "The dongle isn't ready: it may be restarting or unplugged.",
@@ -14,7 +13,7 @@ const REASONS: Record<string, string> = {
 export function reportFailure(dongle: Dongle, result: ActionResult, what: string) {
   if (result.ok) return;
   toaster.toast({
-    title: `${dongleTitle(dongle.name)}: ${what} failed`,
+    title: `${dongle.name}: ${what} failed`,
     body: REASONS[result.error ?? "refused"] ?? REASONS.refused,
   });
 }

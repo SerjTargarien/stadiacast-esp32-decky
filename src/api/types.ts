@@ -38,7 +38,9 @@ export interface LastUpdate {
 
 export interface Dongle {
   id: string;
-  name: string; // last 3 bytes of the MAC, as in the USB serial
+  // Title to show: the dongle's Wi-Fi name; "STADIA_ESP32 · A1B2C3" when another dongle has
+  // the same name; "Dongle A1B2C3" without one (firmware before serj.6). id stays the key.
+  name: string;
   state: DongleState;
   version: string | null;
   serial: string | null; // only for needs_firmware
@@ -86,7 +88,7 @@ export interface PluginSettings {
 }
 
 export interface BatteryLowEvent {
-  dongle: string;
+  dongle: string; // display name
   player: number; // 1-based
   battery: number;
 }

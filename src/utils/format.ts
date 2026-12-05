@@ -11,5 +11,3 @@ export function signalBars(dbm: number): number | null {
   if (dbm >= -85) return 1;
   return 0;
 }
-
-export const dongleTitle = (name: string) => `Dongle ${name}`;

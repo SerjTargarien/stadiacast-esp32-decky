@@ -24,9 +24,28 @@ A, B = "3030f9a1b2c3", "3030f9d4e5f6"
 
 
 class ProtocolTest(unittest.TestCase):
-    def test_info_round_trip(self):
+    def test_info_without_name(self):
+        # serj.5: 40 bytes, no Wi-Fi name
         info = p.parse_info(p.build_info(A, "1.8.10-serj.5"))
-        self.assertEqual(info, {"protocol": 1, "length": 40, "id": A, "version": "1.8.10-serj.5"})
+        self.assertEqual(info, {"protocol": 1, "length": 40, "id": A, "version": "1.8.10-serj.5", "ssid": None})
+
+    def test_info_with_name(self):
+        b = p.build_info(A, "1.8.10-serj.6", "Living room")
+        self.assertEqual((len(b), b[5]), (72, 72))
+        self.assertEqual(p.parse_info(b)["ssid"], "Living room")
+        self.assertEqual(p.parse_info(b + bytes(8))["ssid"], "Living room")  # longer INFO from later firmware
+
+    def test_info_name_edge_cases(self):
+        def info(name_bytes):
+            return p.parse_info(p.build_info(A, "1.8.10-serj.6", "x")[:40] + name_bytes.ljust(32, b"\0"))["ssid"]
+        self.assertEqual(info(b"N" * 32), "N" * 32)  # 32 bytes, no NUL
+        self.assertEqual(info("Wohnzimmer Ü".encode()), "Wohnzimmer Ü")
+        self.assertEqual(info(b"bad \xff\xfe"), "bad \ufffd\ufffd")
+        self.assertIsNone(info(b""))
+
+    def test_info_cut_short_has_no_name(self):
+        b = p.build_info(A, "1.8.10-serj.6", "Living room")
+        self.assertIsNone(p.parse_info(b[:64])["ssid"])
 
     def test_status_layout(self):
         # Bytes as the firmware builds them (usb_ctrl.c build_status)
@@ -69,7 +88,7 @@ class RegistryTest(unittest.IsolatedAsyncioTestCase):
         async def emit(event, *args):
             self.events.append((event, args))
 
-        self.latest_version = "1.8.10-serj.6"
+        self.latest_version = "1.8.10-serj.7"
         self.reg = DongleRegistry(emit, LOG)
         self.source = mock.MockSource(lambda: self.latest_version)
         await self.reg.set_source(self.source)
@@ -96,10 +115,11 @@ class RegistryTest(unittest.IsolatedAsyncioTestCase):
         await self.found()
         snap = self.reg.snapshot()
         self.assertEqual([d["state"] for d in snap], ["ok", "ok", "needs_firmware"])
-        self.assertEqual(snap[2]["name"], "0A1B2C")
+        self.assertEqual(snap[2]["name"], "Dongle 0A1B2C")
+        self.assertEqual(self.get(B)["name"], "Dongle D4E5F6")  # serj.5: no Wi-Fi name
         a = self.get(A)
-        self.assertEqual(a["name"], "A1B2C3")
-        self.assertEqual(a["version"], "1.8.10-serj.5")
+        self.assertEqual(a["name"], "Living room")
+        self.assertEqual(a["version"], "1.8.10-serj.6")
         self.assertEqual(len(a["players"]), 4)
         self.assertFalse(a["players"][3]["connected"])
         self.assertFalse(a["has_audio"])
@@ -147,7 +167,7 @@ class RegistryTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.get(A)["state"], "updating")
         await self.run_until(lambda: self.get(A)["state"] == "ok")
         self.assertEqual(self.get(A)["last_update"],
-                         {"result": "updated", "from": "1.8.10-serj.5", "to": "1.8.10-serj.6"})
+                         {"result": "updated", "from": "1.8.10-serj.6", "to": "1.8.10-serj.7"})
 
     async def test_update_without_new_version(self):
         await self.found()
@@ -176,7 +196,7 @@ class RegistryTest(unittest.IsolatedAsyncioTestCase):
             await self.reg.tick()
             await asyncio.sleep(0.02)
         lows = [e[1][0] for e in self.events if e[0] == "battery_low"]
-        self.assertEqual(lows, [{"dongle": "A1B2C3", "player": 3, "battery": 22}])
+        self.assertEqual(lows, [{"dongle": "Living room", "player": 3, "battery": 22}])
 
     async def test_restart_timeout(self):
         await self.found()
@@ -210,8 +230,28 @@ class RegistryTest(unittest.IsolatedAsyncioTestCase):
         with unittest.mock.patch.object(mock.FakeDevice, "get_info", broken):
             await self.run_until(lambda: len(self.reg.ignored) == 4)
         # Devices with a dongle's USB serial that never answer are shown as needing firmware.
-        self.assertEqual([d["name"] for d in self.reg.snapshot()], ["A1B2C3", "D4E5F6", "0A1B2C"])
+        self.assertEqual([d["name"] for d in self.reg.snapshot()], ["Dongle A1B2C3", "Dongle D4E5F6", "Dongle 0A1B2C"])
         self.assertEqual({d["state"] for d in self.reg.snapshot()}, {"needs_firmware"})
+
+    async def test_same_wifi_name_gets_the_mac_tail(self):
+        for d in self.source.devices[:2]:
+            d.ssid = "STADIA_ESP32"
+        await self.found()
+        self.assertEqual((self.get(A)["name"], self.get(B)["name"]), ("STADIA_ESP32 · A1B2C3", "STADIA_ESP32 · D4E5F6"))
+        # While one restarts, both keep the tail
+        mock.REBOOT_S = 0.5
+        try:
+            await self.reg.action(B, p.ACT_REBOOT, 0)
+            await self.reg.tick()
+            self.assertEqual(self.get(B)["state"], "restarting")
+            self.assertEqual(self.get(A)["name"], "STADIA_ESP32 · A1B2C3")
+            await self.run_until(lambda: self.get(B)["state"] == "ok")
+        finally:
+            mock.REBOOT_S = 0.3
+        # Unplugged: the other one gets its plain name back
+        self.source.devices[1].away_until = time.monotonic() + 60
+        await self.run_until(lambda: self.get(B) is None)
+        self.assertEqual(self.get(A)["name"], "STADIA_ESP32")
 
     async def test_unplugged_dongle_disappears(self):
         await self.found()

@@ -4,7 +4,6 @@ import { FaGamepad } from "react-icons/fa";
 import type { BatteryLowEvent, Dongle } from "./api/types";
 import { loadDongles, setDongles } from "./hooks/useDongles";
 import { loadPluginSettings } from "./hooks/usePluginSettings";
-import { dongleTitle } from "./utils/format";
 import { QuickAccessPanel } from "./views/QuickAccessPanel";
 
 export default definePlugin(() => {
@@ -12,7 +11,7 @@ export default definePlugin(() => {
   const onBatteryLow = addEventListener<[BatteryLowEvent]>("battery_low", (e) => {
     toaster.toast({
       title: `Low battery: P${e.player}`,
-      body: `${dongleTitle(e.dongle)}: ${e.battery}%`,
+      body: `${e.dongle}: ${e.battery}%`,
     });
   });
   loadDongles();

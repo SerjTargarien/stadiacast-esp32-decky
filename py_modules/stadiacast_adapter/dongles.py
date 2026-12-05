@@ -32,17 +32,19 @@ class Dongle:
         self.version = None
         self.status = None       # parse_status() result
         self.serial = None       # only for needs_firmware
+        self.ssid = None         # Wi-Fi name from INFO (firmware serj.6 on)
         self.since = 0.0         # when restarting/updating started
         self.version_before = None
         self.last_update = None  # {"result", "from", "to"} after an update
         self.next_poll = 0.0
 
-    def name(self):
+    def tail(self):
+        """Last 3 bytes of the MAC, as in the USB serial."""
         if self.serial:
             return self.serial.rsplit("-", 1)[-1]
-        return self.id[6:].upper()  # last 3 bytes of the MAC, as in the USB serial
+        return self.id[6:].upper()
 
-    def snapshot(self, latest):
+    def snapshot(self, latest, name):
         st = self.status if self.state == OK else None
         players = []
         if st:
@@ -50,7 +52,7 @@ class Dongle:
                 players.append(dict(pl, index=i))
         return {
             "id": self.id,
-            "name": self.name(),
+            "name": name,
             "state": self.state,
             "version": self.version,
             "serial": self.serial,
@@ -207,7 +209,7 @@ class DongleRegistry:
             }
         d.state = OK
         d.device, d.key = dev, c.key
-        d.version = info["version"]
+        d.version, d.ssid = info["version"], info["ssid"]
         d.next_poll = 0.0
         self.log.info("%s %s: dongle %s, firmware %s", c.key, c.vid_pid, d.id, d.version)
         await self.poll(d)
@@ -248,9 +250,19 @@ class DongleRegistry:
 
     # ---- events ---------------------------------------------------------------
 
+    def display_name(self, d):
+        """The dongle's Wi-Fi name; with the MAC tail when another known dongle
+        (restarting and updating ones too) has the same name, the default
+        STADIA_ESP32 being the usual case; "Dongle A1B2C3" without a name."""
+        if not d.ssid:
+            return "Dongle " + d.tail()
+        if any(o is not d and o.ssid == d.ssid for o in self.dongles.values()):
+            return "%s · %s" % (d.ssid, d.tail())
+        return d.ssid
+
     def snapshot(self):
         latest = self.latest.version if self.latest else None
-        return [d.snapshot(latest) for d in self.dongles.values()]
+        return [d.snapshot(latest, self.display_name(d)) for d in self.dongles.values()]
 
     async def publish(self):
         snap = self.snapshot()
@@ -269,7 +281,7 @@ class DongleRegistry:
                 self.low.add(key)
                 if self.notifications:
                     asyncio.get_running_loop().create_task(
-                        self.emit("battery_low", {"dongle": d.name(), "player": i + 1, "battery": pl["battery"]}))
+                        self.emit("battery_low", {"dongle": self.display_name(d), "player": i + 1, "battery": pl["battery"]}))
             elif not low:
                 self.low.discard(key)
 

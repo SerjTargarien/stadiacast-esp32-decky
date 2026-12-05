@@ -3,7 +3,8 @@
 This document hands off planning done in the firmware repository
 ([SerjTargarien/stadiacast-esp32](https://github.com/SerjTargarien/stadiacast-esp32))
 to the plugin repository. Every firmware fact here was checked against the
-firmware code at release `v1.8.10-serj.5`, the first with the protocol.
+firmware code at release `v1.8.10-serj.5`, the first with the protocol, and
+the dongle's Wi-Fi name in INFO at `v1.8.10-serj.6`.
 
 The plugin talks to the dongles over USB, through a small control protocol
 (section 4). Nothing goes over Wi-Fi and nothing is read from Linux's battery
@@ -43,8 +44,9 @@ shares the firmware's USB task with button presses going to the host, so:
   already in memory (measured from Linux: at most 2 ms per round trip at 20
   requests/s). Anything slow (saving settings to flash, rumble, pairing,
   rebooting) is handed to a separate worker after the answer.
-- **Small fixed-layout messages, not JSON.** Status fits in one 64-byte USB
-  packet; no text building.
+- **Small fixed-layout messages, not JSON.** STATUS fits in one 64-byte USB
+  packet; INFO (72 bytes from serj.6) takes two, which the USB stacks on both
+  sides split and join on their own. No text building.
 - **Settings are single numbers.** One request per setting; the value travels
   in a 2-byte data packet, so the request itself can carry a fixed marker.
 - **The plugin is installed separately from the firmware,** so the two can be
@@ -79,6 +81,16 @@ shares the firmware's USB task with button presses going to the host, so:
   is its last 3 bytes (both from `esp_efuse_mac_get_default`).
 - Mode names as the firmware writes them: Stadia HID, XInput, DualShock 4,
   Switch Pro, PS3 (DS3).
+- Dongles are shown by their Wi-Fi name (SSID, from INFO since serj.6), the
+  name users see in Wi-Fi lists: `Living room`. When another known dongle has
+  the same name (the default `STADIA_ESP32` for every dongle not renamed),
+  each one sharing it gets the MAC tail as in the USB serial:
+  `STADIA_ESP32 · A1B2C3`. Known means in the plugin's list, restarting and
+  updating ones included, so a title doesn't change while another dongle
+  reboots. Without a name (serj.5, or firmware too old): `Dongle A1B2C3`. The
+  MAC stays the key for everything; the name is for display only. Routers
+  don't show it: the firmware sets no hostname when it joins the home Wi-Fi
+  for Auto-OTA (ESP-IDF's default, usually `espressif`).
 
 ## 4. Protocol v1
 
@@ -92,8 +104,8 @@ interface claiming or driver detaching, only write access to
 
 | Request | bmRequestType | bRequest | wValue | wIndex | wLength | Data |
 |---|---|---|---|---|---|---|
-| GET_INFO | `0xC0` (IN) | `0xA0` | `0x5344` | 0 | 64 | INFO, device → host |
-| GET_STATUS | `0xC0` (IN) | `0xA1` | `0x5344` | 0 | 64 | STATUS, device → host |
+| GET_INFO | `0xC0` (IN) | `0xA0` | `0x5344` | 0 | 255 | INFO, device → host |
+| GET_STATUS | `0xC0` (IN) | `0xA1` | `0x5344` | 0 | 255 | STATUS, device → host |
 | SET | `0x40` (OUT) | `0xA2` | `0x5344` | setting ID | 2 | u16 value, host → device |
 | ACTION | `0x40` (OUT) | `0xA3` | `0x5344` | action ID | 2 | u16 argument, host → device |
 
@@ -113,6 +125,9 @@ interface claiming or driver detaching, only write access to
   reboots. A full queue (4 pending changes) also STALLs; send one at a time.
 - A SET of mode or players reboots even when the value is unchanged.
 - All multi-byte fields little-endian.
+- Ask for 255 bytes on GET: the reply is as long as the firmware's structure,
+  so appended fields arrive without changing the plugin. A shorter request gets
+  the structure cut off at that length.
 
 ### INFO (read once per connection)
 
@@ -124,8 +139,13 @@ interface claiming or driver detaching, only write access to
 | 6 | u8[6] | Dongle ID (chip MAC) |
 | 12 | char[24] | Firmware version, NUL-padded, at most 23 characters (e.g. `1.8.10-serj.5`) |
 | 36 | u8[4] | Reserved, 0 |
+| 40 | char[32] | Dongle Wi-Fi name (SSID), 1–32 bytes of UTF-8 as typed in the web panel, NUL-padded; no NUL when it is exactly 32 bytes (serj.6 on) |
 
-40 bytes in v1. Everything that can change while the dongle runs is in STATUS.
+72 bytes from serj.6, 40 in serj.5: read the name only when the length is at
+least 72, and decode it as UTF-8 replacing invalid bytes. The Wi-Fi name only
+changes with a reboot (saving it in the web panel reboots the dongle), so INFO
+is read again after one. Everything else that can change while the dongle runs
+is in STATUS.
 
 ### STATUS (polled)
 
@@ -214,7 +234,8 @@ the plugin can't see that URL.
 
 ## 5. Firmware status (firmware repo)
 
-- Released in `v1.8.10-serj.5` (fork only; not offered upstream yet).
+- Released in `v1.8.10-serj.5` (fork only; not offered upstream yet). The
+  Wi-Fi name in INFO was added in `v1.8.10-serj.6`.
 - `main/usb_ctrl.c` / `.h` hold the whole protocol. `tud_vendor_control_xfer_cb`
   in `main/usb_gamepad.c` hands requests 0xA0–0xA3 to it. `usb_ctrl_init()`
   runs before USB starts. Charge state lives in `stadia_transport.c`
@@ -242,7 +263,7 @@ the plugin can't see that URL.
 
 | Feature | Protocol |
 |---|---|
-| All dongles in one view, players per dongle | discovery + INFO |
+| All dongles in one view, named by their Wi-Fi name, players per dongle | discovery + INFO |
 | Battery per player (live; unknown when disconnected), charging / full mark | STATUS |
 | Low-battery notification (threshold in plugin settings) | STATUS |
 | Player connected / waiting, signal strength as bars (spots a player too far away or behind an obstacle at a glance) | STATUS |
@@ -260,7 +281,7 @@ the plugin can't see that URL.
 |---|---|
 | Firmware upload from a `.bin` file | Picking files in Gaming Mode; Auto-OTA covers updates |
 | Home Wi-Fi for updates, custom update URL | One-time setup, typing passwords, sensitive |
-| Dongle Wi-Fi name, password, channel | Set once per dongle (channel shown read-only) |
+| Dongle Wi-Fi name, password, channel | Set once per dongle (channel shown read-only; the name is shown as the dongle's title) |
 | Wi-Fi TX power | How far the dongle transmits; rarely changed. The plugin shows each player's signal strength instead |
 | Status LED type and GPIO | Board-specific, set once |
 | USB bootloader reboot | Developer recovery |
@@ -340,7 +361,7 @@ install 5.x: don't use it until then.
 
 | Method | Returns |
 |---|---|
-| `list_dongles()` | Dongles: ID, firmware version, state (`ok` / `restarting` / `updating` / `needs_firmware`), status fields, players, latest version, result of the last update |
+| `list_dongles()` | Dongles: ID, display name (section 3), firmware version, state (`ok` / `restarting` / `updating` / `needs_firmware`), status fields, players, latest version, result of the last update |
 | `set_setting(dongle_id, setting_id, value)` | `{ok, reboots}` |
 | `action(dongle_id, action_id, arg)` | `{ok}` |
 | `set_panel_open(open)` | nothing: switches every dongle to fast polling while the panel is on screen |
@@ -368,7 +389,7 @@ src/
 │   └── QuickAccessPanel.tsx  one DongleSection per dongle, empty state, plugin settings;
 │                             tells the backend while it is on screen (set_panel_open)
 ├── components/
-│   ├── DongleSection.tsx     "Dongle A1B2C3": player rows, collapsible Settings and Firmware
+│   ├── DongleSection.tsx     "Living room": player rows, collapsible Settings and Firmware
 │   ├── Collapsible.tsx       row with an arrow that shows or hides the rows below it
 │   ├── PlayerRow.tsx         P1 · battery % · signal bars · A to identify
 │   ├── BatteryIcon.tsx
@@ -405,7 +426,7 @@ UI rules:
 
 ## 8. Work plan
 
-**Firmware repo:** done (`v1.8.10-serj.5`).
+**Firmware repo:** done (`v1.8.10-serj.5`); the Wi-Fi name in INFO followed in `v1.8.10-serj.6`.
 
 **Plugin rules:** send a SET only when the value actually changes (mode and
 players reboot even when unchanged); sliders and steppers send on release, not

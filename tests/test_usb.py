@@ -58,7 +58,7 @@ class FakeFirmware:
         if xfer.wValue != p.MARKER:
             raise OSError(errno.EPIPE, "stall")
         if (xfer.bRequestType, xfer.bRequest) == (p.REQ_IN, p.GET_INFO):
-            reply = p.build_info("3030f9a1b2c3", "1.8.10-serj.5")
+            reply = p.build_info("3030f9a1b2c3", "1.8.10-serj.6", "Living room")
         elif (xfer.bRequestType, xfer.bRequest) == (p.REQ_IN, p.GET_STATUS):
             reply = bytes([28, 0, 1, 0]) + bytes(24)
         elif xfer.bRequestType == p.REQ_OUT and xfer.bRequest in (p.SET, p.ACTION):
@@ -83,9 +83,10 @@ class UsbDeviceTest(unittest.TestCase):
         self.addCleanup(self.tmp.close)
 
     def test_get_info_and_status(self):
-        self.assertEqual(p.parse_info(self.dev.get_info())["version"], "1.8.10-serj.5")
+        info = p.parse_info(self.dev.get_info())
+        self.assertEqual((info["version"], info["ssid"]), ("1.8.10-serj.6", "Living room"))
         self.assertEqual(p.parse_status(self.dev.get_status())["players"], 1)
-        self.assertEqual(self.fw.calls, [(0xC0, 0xA0, 0x5344, 0, 64, 1000), (0xC0, 0xA1, 0x5344, 0, 64, 1000)])
+        self.assertEqual(self.fw.calls, [(0xC0, 0xA0, 0x5344, 0, 255, 1000), (0xC0, 0xA1, 0x5344, 0, 255, 1000)])
 
     def test_set_and_action(self):
         self.dev.set(p.SET_DEADZONE, 1310)
