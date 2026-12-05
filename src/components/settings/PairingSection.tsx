@@ -17,6 +17,7 @@ export function PairingSection({ dongle, st }: { dongle: Dongle; st: DongleStatu
       <PanelSectionRow>
         <ToggleField
           label="Auto-pair"
+          bottomSeparator="none"
           description="Pairs controllers blinking orange on its own."
           checked={st.auto_pair}
           onChange={async (on) => {

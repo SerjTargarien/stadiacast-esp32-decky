@@ -1,6 +1,5 @@
 import { Field, PanelSection, PanelSectionRow } from "@decky/ui";
 import type { Dongle } from "../api/types";
-import { modeName } from "../utils/format";
 import { Collapsible } from "./Collapsible";
 import { NeedsFirmware } from "./NeedsFirmware";
 import { PlayerRow } from "./PlayerRow";
@@ -29,26 +28,14 @@ export function DongleSection({ dongle, low }: { dongle: Dongle; low: number }) 
         <>
           {dongle.players.map((p) => (
             <PanelSectionRow key={p.index}>
-              <PlayerRow dongle={dongle} player={p} low={low} />
+              <PlayerRow dongle={dongle} st={st} player={p} low={low} />
             </PanelSectionRow>
           ))}
-          <Collapsible
-            id={`${dongle.id}/settings`}
-            title="Settings"
-            description={`${modeName(st.mode)} · ${st.players} ${st.players === 1 ? "player" : "players"}`}
-          >
+          <Collapsible id={`${dongle.id}/settings`} title="Settings">
             <ModeSection dongle={dongle} st={st} />
             {dongle.has_audio && <AudioSection dongle={dongle} st={st} />}
             <InputSection dongle={dongle} st={st} />
             <PairingSection dongle={dongle} st={st} />
-          </Collapsible>
-          <Collapsible
-            id={`${dongle.id}/firmware`}
-            title="Firmware"
-            description={
-              dongle.update_available ? `${dongle.version} · ${dongle.latest_version} available` : (dongle.version ?? "")
-            }
-          >
             <AboutSection dongle={dongle} st={st} />
           </Collapsible>
         </>

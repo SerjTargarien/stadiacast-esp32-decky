@@ -389,22 +389,26 @@ src/
 │   └── QuickAccessPanel.tsx  one DongleSection per dongle, empty state, plugin settings;
 │                             tells the backend while it is on screen (set_panel_open)
 ├── components/
-│   ├── DongleSection.tsx     "Living room": player rows, collapsible Settings and Firmware
+│   ├── DongleSection.tsx     "Living room": player rows, collapsible Settings
 │   ├── Collapsible.tsx       row with an arrow that shows or hides the rows below it
-│   ├── PlayerRow.tsx         P1 · battery % · signal bars · A to identify
-│   ├── BatteryIcon.tsx
+│   ├── PlayerRow.tsx         number · mode icon · charge bar · % · signal bars;
+│   │                         A to identify
+│   ├── Battery.tsx           charge bar and %: yellow charging, red low, green full
+│   ├── ModeIcon.tsx          the mode the dongle runs as (XInput for 1-player modes
+│   │                         with more players)
 │   ├── SignalBars.tsx
 │   ├── ConfirmRebootModal.tsx  explains what happens; the dongle shows "restarting" after
 │   ├── NeedsFirmware.tsx     dongle found but firmware too old: how to update it
 │   ├── PluginSettings.tsx    collapsible: low-battery threshold, notifications, release
 │   │                         repository, fake dongles
 │   ├── feedback.tsx          confirmation modal, toast when a request fails
-│   └── settings/             rows inside a dongle's collapsible sections
+│   └── settings/             rows inside a dongle's Settings, in this order
 │       ├── ModeSection.tsx       mode, players (both reboot)
 │       ├── AudioSection.tsx      mic mute, gain (only when the mode has audio)
 │       ├── InputSection.tsx      stick deadzone
-│       ├── PairingSection.tsx    pair now, auto-pair
-│       └── AboutSection.tsx      update, update result, Wi-Fi channel (read-only), restart
+│       ├── PairingSection.tsx    auto-pair, pair now
+│       └── AboutSection.tsx      firmware version, update result, update; Wi-Fi
+│                                 channel (read-only); restart
 └── utils/
     └── format.ts             mode names, signal dBm → bars
 ```
@@ -418,7 +422,11 @@ UI rules:
   Stadia, XInput, DS4, Switch and DS3.
 - Settings show the dongle's reported values; no optimistic state.
 - Controls that don't apply are hidden (mic without audio: co-op, Switch Pro,
-  PS3; update without home Wi-Fi saved, with a hint to set it in the web panel).
+  PS3; update without home Wi-Fi saved).
+- Rows that belong together have no line between them: auto-pair and pair now;
+  firmware version, update result and update.
+- Player rows keep every part in a fixed place: the percentage never moves the
+  bar, and bars line up from row to row.
 - Picking DS4, Switch or PS3 with more than 1 player: say it will run as XInput.
 - Updating: warn that the dongle's controllers disconnect for the update.
 - Use `@decky/ui` components (`PanelSection`, `PanelSectionRow`, `ButtonItem`,

@@ -1,7 +1,6 @@
 import { PanelSectionRow, ButtonItem, Field } from "@decky/ui";
 import { action } from "../../api/backend";
 import { ActionId, Dongle, DongleStatus } from "../../api/types";
-import { WEB_PANEL } from "../../constants";
 import { confirmReboot } from "../ConfirmRebootModal";
 import { confirm, reportFailure } from "../feedback";
 
@@ -12,7 +11,7 @@ function lastUpdateText(dongle: Dongle) {
   return `Nothing was installed. The web panel's Home Wi-Fi / LAN Auto-OTA section shows why.`;
 }
 
-/** Firmware version and update, Wi-Fi channel, restart. */
+/** Firmware version, update result and update as one group; Wi-Fi channel; restart. */
 export function AboutSection({ dongle, st }: { dongle: Dongle; st: DongleStatus }) {
   const update = () =>
     confirm(
@@ -27,29 +26,26 @@ export function AboutSection({ dongle, st }: { dongle: Dongle; st: DongleStatus 
     );
 
   const result = lastUpdateText(dongle);
-  // Latest version unknown (offline): offer the update anyway, Auto-OTA decides.
-  const canUpdate = dongle.update_available || dongle.latest_version === null;
+  // Needs home Wi-Fi saved in the web panel. Latest version unknown (offline): offer it anyway, Auto-OTA decides.
+  const canUpdate = st.home_wifi && (dongle.update_available || dongle.latest_version === null);
 
   return (
     <>
+      <PanelSectionRow>
+        <Field label="Firmware" focusable bottomSeparator={result || canUpdate ? "none" : "standard"}>
+          {dongle.version}
+        </Field>
+      </PanelSectionRow>
       {result && (
         <PanelSectionRow>
-          <Field description={result} focusable />
+          <Field description={result} focusable bottomSeparator={canUpdate ? "none" : "standard"} />
         </PanelSectionRow>
       )}
-      {st.home_wifi && canUpdate && (
+      {canUpdate && (
         <PanelSectionRow>
           <ButtonItem layout="below" onClick={update}>
             {dongle.update_available ? `Update to ${dongle.latest_version}` : "Update via Auto-OTA"}
           </ButtonItem>
-        </PanelSectionRow>
-      )}
-      {!st.home_wifi && dongle.update_available && (
-        <PanelSectionRow>
-          <Field
-            description={`To update from here, save your home Wi-Fi in the web panel: join the dongle's Wi-Fi from a phone and open ${WEB_PANEL}.`}
-            focusable
-          />
         </PanelSectionRow>
       )}
       <PanelSectionRow>
